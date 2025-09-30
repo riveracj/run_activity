@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:intl/intl.dart';
 import 'dart:async';
@@ -20,10 +19,6 @@ class _TrackingPageState extends State<TrackingPage> {
   final LocationService _locationService = LocationService.instance;
   final ActivityService _activityService = ActivityService.instance;
   
-  GoogleMapController? _mapController;
-  Set<Polyline> _polylines = {};
-  Set<Marker> _markers = {};
-  
   Timer? _timer;
   Duration _elapsedTime = Duration.zero;
   double _currentDistance = 0.0;
@@ -33,11 +28,21 @@ class _TrackingPageState extends State<TrackingPage> {
   
   String _title = '';
 
+  bool _locationInitialized = false;
+
   @override
   void initState() {
     super.initState();
     _title = '${widget.activityType.displayName} - ${DateFormat('MMM dd, yyyy').format(DateTime.now())}';
-    _initializeLocation();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_locationInitialized) {
+      _locationInitialized = true;
+      _initializeLocation();
+    }
   }
 
   Future<void> _initializeLocation() async {
@@ -55,10 +60,10 @@ class _TrackingPageState extends State<TrackingPage> {
       // Get current location first
       final position = await _locationService.getCurrentLocation();
       if (position != null) {
-        _currentPosition = position;
-        if (_mapController != null) {
-          _updateMap(position);
-        }
+        setState(() {
+          _currentPosition = position;
+        });
+        _updateMap(position);
         
         // Show success message
         if (mounted) {
@@ -159,58 +164,17 @@ class _TrackingPageState extends State<TrackingPage> {
 
   void _listenToLocationUpdates() {
     _locationService.positionStream.listen((geo.Position position) {
-      if (_mapController != null) {
-        _updateMap(position);
-      }
+      _updateMap(position);
     });
   }
 
   void _updateMap(geo.Position position) {
-    final currentLocation = LatLng(position.latitude, position.longitude);
-    
-    // Update camera position with better zoom
-    _mapController!.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: currentLocation,
-          zoom: 16.0,
-        ),
-      ),
-    );
-    
-    // Update route polyline
-    final route = _locationService.route;
-    if (route.isNotEmpty) {
+    // Update UI with new position (no Google Maps widget, just update state)
+    if (mounted) {
       setState(() {
-        _polylines = {
-          Polyline(
-            polylineId: const PolylineId('route'),
-            points: route,
-            color: Colors.blue,
-            width: 4,
-          ),
-        };
+        _currentPosition = position;
       });
     }
-    
-    // Update markers
-    setState(() {
-      _markers = {
-        if (route.isNotEmpty)
-          Marker(
-            markerId: const MarkerId('start'),
-            position: route.first,
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-            infoWindow: const InfoWindow(title: 'Start'),
-          ),
-        Marker(
-          markerId: const MarkerId('current'),
-          position: currentLocation,
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-          infoWindow: const InfoWindow(title: 'Current Position'),
-        ),
-      };
-    });
   }
 
   void _showSaveDialog() {
@@ -364,38 +328,103 @@ class _TrackingPageState extends State<TrackingPage> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
-                  color: Colors.grey[200],
+                  color: Colors.blue.shade100,
                   child: Stack(
                     children: [
-                      GoogleMap(
-                        onMapCreated: (GoogleMapController controller) async {
-                          _mapController = controller;
-                          // Initialize location after map is created
-                          await _initializeLocation();
-                        },
-                        initialCameraPosition: const CameraPosition(
-                          target: LatLng(37.7749, -122.4194), // Default to San Francisco
-                          zoom: 15,
+                      // Simple placeholder map (no Google Maps widget - no billing required!)
+                      Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.map,
+                              size: 80,
+                              color: Colors.blue.shade300,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Tracking Route',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.blue.shade700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            if (_currentPosition != null)
+                              Text(
+                                'Location: ${_currentPosition!.latitude.toStringAsFixed(6)}, ${_currentPosition!.longitude.toStringAsFixed(6)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.blue.shade600,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                          ],
                         ),
-                        markers: _markers,
-                        polylines: _polylines,
-                        myLocationEnabled: true,
-                        myLocationButtonEnabled: true,
-                        zoomControlsEnabled: true,
-                        mapToolbarEnabled: true,
-                        scrollGesturesEnabled: true,
-                        zoomGesturesEnabled: true,
-                        tiltGesturesEnabled: true,
-                        rotateGesturesEnabled: true,
-                        onTap: (LatLng position) {
-                          // Handle map tap - you can add custom functionality here
-                          print('Map tapped at: ${position.latitude}, ${position.longitude}');
-                        },
-                        onCameraMove: (CameraPosition position) {
-                          // Handle camera movement
-                          // You can add custom logic here if needed
-                        },
                       ),
+                      
+                      // Route visualization (simple line representation)
+                      if (_isTracking && _locationService.route.isNotEmpty)
+                        Positioned(
+                          left: 20,
+                          right: 20,
+                          top: 20,
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 5,
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.route, color: Colors.blue.shade600, size: 20),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${_locationService.route.length} points tracked',
+                                  style: TextStyle(
+                                    color: Colors.blue.shade700,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      
+                      // Current location marker
+                      if (_currentPosition != null)
+                        Positioned(
+                          left: MediaQuery.of(context).size.width / 2 - 30,
+                          top: MediaQuery.of(context).size.height / 3,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.3),
+                                  blurRadius: 8,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.location_on,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      
                       // Manual location detection button
                       Positioned(
                         top: 16,
@@ -406,40 +435,6 @@ class _TrackingPageState extends State<TrackingPage> {
                           backgroundColor: Colors.blue[600],
                           child: const Icon(Icons.my_location, color: Colors.white),
                           heroTag: "location_button",
-                        ),
-                      ),
-                      // Fallback message if API key is not configured
-                      Container(
-                        color: Colors.black54,
-                        child: const Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.map,
-                                size: 64,
-                                color: Colors.white,
-                              ),
-                              SizedBox(height: 16),
-                              Text(
-                                'Google Maps API Key Required',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Please check GOOGLE_MAPS_SETUP.md\nfor setup instructions',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
                     ],
@@ -507,18 +502,8 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 
   void _resetMapToUserLocation() {
-    if (_currentPosition != null && _mapController != null) {
-      _mapController!.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: LatLng(_currentPosition!.latitude, _currentPosition!.longitude),
-            zoom: 16.0,
-          ),
-        ),
-      );
-    } else {
-      _initializeLocation();
-    }
+    // Re-initialize location (no map controller needed with placeholder map)
+    _initializeLocation();
   }
 
   void _showStopDialog() {
