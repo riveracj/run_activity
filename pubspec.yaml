@@ -1,5 +1,5 @@
 name: run_activity
-description: A Flutter app for tracking running activities with statistics and activity management.
+description: RunnApp - Track your running and fitness activities with GPS, view statistics, and share your achievements.
 
 publish_to: 'none'
 
