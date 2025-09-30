@@ -80,12 +80,14 @@ class _AddActivityPageState extends State<AddActivityPage> {
     // Validate date first
     final dateError = _validateDate();
     if (dateError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(dateError),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(dateError),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
       return;
     }
 
@@ -94,12 +96,14 @@ class _AddActivityPageState extends State<AddActivityPage> {
       final durationMinutes = int.tryParse(_durationController.text);
       
       if (distance == null || durationMinutes == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please enter valid distance and duration'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please enter valid distance and duration'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
         return;
       }
 
@@ -113,16 +117,19 @@ class _AddActivityPageState extends State<AddActivityPage> {
         description: _descriptionController.text.trim(),
       );
 
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
+      
       await ActivityService.instance.addActivity(activity);
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('Activity saved successfully!'),
             backgroundColor: Colors.green,
           ),
         );
-        Navigator.pop(context, true);
+        navigator.pop(true);
       }
     }
   }

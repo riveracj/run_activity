@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../models/activity.dart';
 import '../services/activity_service.dart';
 
@@ -111,9 +110,6 @@ class _StatisticsPageState extends State<StatisticsPage> {
     final totalDuration = _activityService.getTotalDuration();
     final totalActivities = _activityService.getTotalActivities();
     final averageDistance = totalActivities > 0 ? totalDistance / totalActivities : 0.0;
-    final averageDuration = totalActivities > 0 
-        ? Duration(minutes: (totalDuration.inMinutes / totalActivities).round())
-        : Duration.zero;
 
     return Container(
       padding: const EdgeInsets.all(20),

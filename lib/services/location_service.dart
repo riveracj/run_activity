@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 class LocationService {
   static LocationService? _instance;
@@ -94,6 +96,19 @@ class LocationService {
         throw Exception('Location services are disabled');
       }
 
+      // Initialize foreground task
+      await _initForegroundTask();
+      
+      // Start foreground service
+      await FlutterForegroundTask.startService(
+        notificationTitle: 'Run Activity Tracking',
+        notificationText: 'Tracking your activity in progress...',
+        callback: startCallback,
+      );
+      
+      // Enable wake lock to prevent phone sleep
+      await WakelockPlus.enable();
+
       _positionController = StreamController<Position>.broadcast();
       _route.clear();
 
@@ -107,6 +122,9 @@ class LocationService {
           _currentPosition = position;
           _route.add(LatLng(position.latitude, position.longitude));
           _positionController!.add(position);
+          
+          // Update foreground notification with distance
+          _updateForegroundNotification();
         },
         onError: (error) {
           print('Error in position stream: $error');
@@ -119,13 +137,51 @@ class LocationService {
       rethrow;
     }
   }
+  
+  Future<void> _initForegroundTask() async {
+    FlutterForegroundTask.init(
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'run_activity_tracking',
+        channelName: 'Activity Tracking',
+        channelDescription: 'This notification appears when tracking your activity.',
+        channelImportance: NotificationChannelImportance.LOW,
+        priority: NotificationPriority.LOW,
+      ),
+      iosNotificationOptions: const IOSNotificationOptions(
+        showNotification: true,
+        playSound: false,
+      ),
+      foregroundTaskOptions: ForegroundTaskOptions(
+        eventAction: ForegroundTaskEventAction.repeat(5000),
+        autoRunOnBoot: false,
+        allowWakeLock: true,
+        allowWifiLock: false,
+      ),
+    );
+  }
+  
+  void _updateForegroundNotification() {
+    final distance = calculateTotalDistance();
+    final routePoints = _route.length;
+    
+    FlutterForegroundTask.updateService(
+      notificationTitle: 'Activity Tracking',
+      notificationText: '${distance.toStringAsFixed(2)} km • $routePoints points tracked',
+    );
+  }
 
-  void stopTracking() {
+  Future<void> stopTracking() async {
     _positionSubscription?.cancel();
     _positionController?.close();
     _positionSubscription = null;
     _positionController = null;
     _isTracking = false;
+    
+    // Stop foreground service
+    await FlutterForegroundTask.stopService();
+    
+    // Disable wake lock
+    await WakelockPlus.disable();
   }
 
   double calculateTotalDistance() {
@@ -153,5 +209,30 @@ class LocationService {
 
   void clearRoute() {
     _route.clear();
+  }
+}
+
+// Foreground task callback handler
+@pragma('vm:entry-point')
+void startCallback() {
+  FlutterForegroundTask.setTaskHandler(LocationTaskHandler());
+}
+
+// Task handler for foreground service
+class LocationTaskHandler extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
+    print('Background task started at $timestamp');
+  }
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {
+    // This runs every 5 seconds (as configured)
+    print('Background task running at $timestamp');
+  }
+
+  @override
+  Future<void> onDestroy(DateTime timestamp) async {
+    print('Background task stopped at $timestamp');
   }
 }

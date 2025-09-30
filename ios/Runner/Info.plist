@@ -51,5 +51,15 @@
 	<string>This app needs access to location to track your running activities in the background.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>This app needs access to location to track your running activities in the background.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.example.run_activity.refresh</string>
+	</array>
 </dict>
 </plist>

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' as geo;
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import '../models/activity.dart';
@@ -19,12 +20,15 @@ class _TrackingPageState extends State<TrackingPage> {
   final LocationService _locationService = LocationService.instance;
   final ActivityService _activityService = ActivityService.instance;
   
+  GoogleMapController? _mapController;
   Timer? _timer;
   Duration _elapsedTime = Duration.zero;
   double _currentDistance = 0.0;
   bool _isTracking = false;
   bool _isPaused = false;
   geo.Position? _currentPosition;
+  Set<Polyline> _polylines = {};
+  Set<Marker> _markers = {};
   
   String _title = '';
 
@@ -46,41 +50,23 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 
   Future<void> _initializeLocation() async {
+    if (!mounted) return;
+    
     try {
-      // Show loading indicator
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Getting your location...'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-      
       // Get current location first
       final position = await _locationService.getCurrentLocation();
       if (position != null) {
+        if (!mounted) return;
         setState(() {
           _currentPosition = position;
         });
         _updateMap(position);
-        
-        // Show success message
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Location found!'),
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 1),
-            ),
-          );
-        }
       } else {
         throw Exception('Unable to get location');
       }
     } catch (e) {
       print('Error initializing location: $e');
-      // Show error to user
+      // Only show error snackbar when there's a problem
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -107,6 +93,7 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 
   void _startTracking() async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await _locationService.startTracking();
       setState(() {
@@ -117,12 +104,14 @@ class _TrackingPageState extends State<TrackingPage> {
       _startTimer();
       _listenToLocationUpdates();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error starting tracking: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Error starting tracking: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -169,10 +158,39 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 
   void _updateMap(geo.Position position) {
-    // Update UI with new position (no Google Maps widget, just update state)
     if (mounted) {
       setState(() {
         _currentPosition = position;
+        
+        // Update camera position
+        _mapController?.animateCamera(
+          CameraUpdate.newLatLng(
+            LatLng(position.latitude, position.longitude),
+          ),
+        );
+        
+        // Add marker for current position
+        _markers = {
+          Marker(
+            markerId: const MarkerId('current_location'),
+            position: LatLng(position.latitude, position.longitude),
+            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          ),
+        };
+        
+        // Update polyline for route
+        if (_locationService.route.isNotEmpty) {
+          _polylines = {
+            Polyline(
+              polylineId: const PolylineId('route'),
+              points: _locationService.route
+                  .map((p) => LatLng(p.latitude, p.longitude))
+                  .toList(),
+              color: Colors.blue,
+              width: 5,
+            ),
+          };
+        }
       });
     }
   }
@@ -226,13 +244,16 @@ class _TrackingPageState extends State<TrackingPage> {
       endLocation: _locationService.getEndLocation(),
     );
 
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    
     await _activityService.addActivity(activity);
     
     if (mounted) {
-      Navigator.pop(context); // Close dialog
-      Navigator.pop(context, true); // Return to home with refresh
+      navigator.pop(); // Close dialog
+      navigator.pop(true); // Return to home with refresh
       
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
           content: Text('Activity saved successfully!'),
           backgroundColor: Colors.green,
@@ -327,119 +348,31 @@ class _TrackingPageState extends State<TrackingPage> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  color: Colors.blue.shade100,
-                  child: Stack(
-                    children: [
-                      // Simple placeholder map (no Google Maps widget - no billing required!)
-                      Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.map,
-                              size: 80,
-                              color: Colors.blue.shade300,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Tracking Route',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue.shade700,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            if (_currentPosition != null)
-                              Text(
-                                'Location: ${_currentPosition!.latitude.toStringAsFixed(6)}, ${_currentPosition!.longitude.toStringAsFixed(6)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.blue.shade600,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                          ],
+                child: _currentPosition == null
+                    ? Container(
+                        color: Colors.blue.shade100,
+                        child: const Center(
+                          child: CircularProgressIndicator(),
                         ),
-                      ),
-                      
-                      // Route visualization (simple line representation)
-                      if (_isTracking && _locationService.route.isNotEmpty)
-                        Positioned(
-                          left: 20,
-                          right: 20,
-                          top: 20,
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.1),
-                                  blurRadius: 5,
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.route, color: Colors.blue.shade600, size: 20),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${_locationService.route.length} points tracked',
-                                  style: TextStyle(
-                                    color: Colors.blue.shade700,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      )
+                    : GoogleMap(
+                        initialCameraPosition: CameraPosition(
+                          target: LatLng(
+                            _currentPosition!.latitude,
+                            _currentPosition!.longitude,
                           ),
+                          zoom: 16,
                         ),
-                      
-                      // Current location marker
-                      if (_currentPosition != null)
-                        Positioned(
-                          left: MediaQuery.of(context).size.width / 2 - 30,
-                          top: MediaQuery.of(context).size.height / 3,
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 3),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.3),
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.location_on,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                      
-                      // Manual location detection button
-                      Positioned(
-                        top: 16,
-                        right: 16,
-                        child: FloatingActionButton(
-                          mini: true,
-                          onPressed: _resetMapToUserLocation,
-                          backgroundColor: Colors.blue[600],
-                          child: const Icon(Icons.my_location, color: Colors.white),
-                          heroTag: "location_button",
-                        ),
+                        onMapCreated: (GoogleMapController controller) {
+                          _mapController = controller;
+                        },
+                        markers: _markers,
+                        polylines: _polylines,
+                        myLocationEnabled: true,
+                        myLocationButtonEnabled: false,
+                        zoomControlsEnabled: false,
+                        mapType: MapType.normal,
                       ),
-                    ],
-                  ),
-                ),
               ),
             ),
           ),
@@ -493,6 +426,11 @@ class _TrackingPageState extends State<TrackingPage> {
           child: Icon(_isPaused ? Icons.play_arrow : Icons.pause, color: Colors.white),
         ),
         FloatingActionButton(
+          onPressed: _resetMapToUserLocation,
+          backgroundColor: Colors.blue.shade300,
+          child: const Icon(Icons.my_location, color: Colors.white),
+        ),
+        FloatingActionButton(
           onPressed: _stopTracking,
           backgroundColor: Colors.red,
           child: const Icon(Icons.stop, color: Colors.white),
@@ -502,8 +440,14 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 
   void _resetMapToUserLocation() {
-    // Re-initialize location (no map controller needed with placeholder map)
-    _initializeLocation();
+    if (_currentPosition != null && _mapController != null) {
+      _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(
+          LatLng(_currentPosition!.latitude, _currentPosition!.longitude),
+          16,
+        ),
+      );
+    }
   }
 
   void _showStopDialog() {

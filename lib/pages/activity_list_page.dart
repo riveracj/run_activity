@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/activity.dart';
 import '../services/activity_service.dart';
+import 'activity_detail_page.dart';
 
 class ActivityListPage extends StatefulWidget {
   const ActivityListPage({super.key});
@@ -294,63 +295,23 @@ class _ActivityListPageState extends State<ActivityListPage> {
     }
   }
 
-  void _showActivityDetails(Activity activity) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(activity.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildDetailRow('Type', activity.type.displayName),
-            _buildDetailRow('Date', DateFormat('MMM dd, yyyy').format(activity.date)),
-            _buildDetailRow('Distance', '${activity.distance.toStringAsFixed(1)} km'),
-            _buildDetailRow('Duration', activity.formattedDuration),
-            _buildDetailRow('Pace', activity.formattedPace),
-            if (activity.description.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Text('Description:', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text(activity.description),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _deleteActivity(activity);
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
+  void _showActivityDetails(Activity activity) async {
+    final shouldDelete = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ActivityDetailPage(activity: activity),
       ),
     );
+    
+    // If delete was requested from detail page
+    if (shouldDelete == true) {
+      _deleteActivity(activity);
+    } else {
+      // Just reload to refresh any changes
+      _loadActivities();
+    }
   }
 
-  Widget _buildDetailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 80,
-            child: Text(
-              '$label:',
-              style: const TextStyle(fontWeight: FontWeight.w500),
-            ),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
 
   void _deleteActivity(Activity activity) {
     showDialog(
@@ -366,14 +327,17 @@ class _ActivityListPageState extends State<ActivityListPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
+              final messenger = ScaffoldMessenger.of(context);
               await _activityService.deleteActivity(activity.id);
               _loadActivities();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Activity deleted'),
-                  backgroundColor: Colors.red,
-                ),
-              );
+              if (mounted) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Activity deleted'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),

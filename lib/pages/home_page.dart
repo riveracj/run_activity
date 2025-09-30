@@ -4,6 +4,7 @@ import '../models/activity.dart';
 import '../services/activity_service.dart';
 import 'add_activity_page.dart';
 import 'activity_list_page.dart';
+import 'activity_detail_page.dart';
 import 'statistics_page.dart';
 import 'tracking_page.dart';
 
@@ -299,21 +300,31 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildActivityCard(Activity activity) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ActivityDetailPage(activity: activity),
           ),
-        ],
-      ),
-      child: Row(
+        ).then((_) => _loadData());
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.grey.withOpacity(0.1),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(12),
@@ -372,6 +383,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ],
+        ),
       ),
     );
   }
