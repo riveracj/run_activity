@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import '../models/activity.dart';
+import '../services/share_service.dart';
 
 class ActivityDetailPage extends StatelessWidget {
   final Activity activity;
@@ -472,11 +473,13 @@ class ActivityDetailPage extends StatelessWidget {
             // More options
             ListTile(
               leading: const Icon(Icons.copy, color: Colors.blue),
-              title: const Text('Copy Link'),
-              onTap: () {
+              title: const Text('Copy Activity Details'),
+              onTap: () async {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Link copied to clipboard!')),
+                await ShareService.instance.shareActivity(activity);
+                ShareService.instance.showShareSuccessSnackBar(
+                  context, 
+                  'Activity details copied to clipboard!'
                 );
               },
             ),

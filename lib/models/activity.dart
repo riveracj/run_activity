@@ -6,6 +6,7 @@ enum ActivityType {
   bike,
   walk,
   hike,
+  drive,
 }
 
 extension ActivityTypeExtension on ActivityType {
@@ -19,6 +20,8 @@ extension ActivityTypeExtension on ActivityType {
         return 'Walk';
       case ActivityType.hike:
         return 'Hike';
+      case ActivityType.drive:
+        return 'Drive';
     }
   }
 
@@ -32,6 +35,8 @@ extension ActivityTypeExtension on ActivityType {
         return Icons.directions_walk;
       case ActivityType.hike:
         return Icons.hiking;
+      case ActivityType.drive:
+        return Icons.directions_car;
     }
   }
 }

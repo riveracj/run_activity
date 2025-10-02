@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/activity.dart';
 import '../services/activity_service.dart';
+import '../widgets/activity_chart.dart';
 
 class StatisticsPage extends StatefulWidget {
   const StatisticsPage({super.key});
@@ -62,6 +63,24 @@ class _StatisticsPageState extends State<StatisticsPage> {
                         _buildOverviewStats(),
                         const SizedBox(height: 24),
                         _buildActivityTypeBreakdown(),
+                        const SizedBox(height: 24),
+                        ActivityChart(
+                          activities: _activities,
+                          title: 'Activity Types Distribution',
+                          chartType: ChartType.activityTypes,
+                        ),
+                        const SizedBox(height: 24),
+                        ActivityChart(
+                          activities: _activities,
+                          title: 'Distance Over Time',
+                          chartType: ChartType.distanceOverTime,
+                        ),
+                        const SizedBox(height: 24),
+                        ActivityChart(
+                          activities: _activities,
+                          title: 'Weekly Progress',
+                          chartType: ChartType.weeklyProgress,
+                        ),
                         const SizedBox(height: 24),
                         _buildRecentActivitiesChart(),
                         const SizedBox(height: 24),
@@ -508,6 +527,8 @@ class _StatisticsPageState extends State<StatisticsPage> {
         return Colors.blue;
       case ActivityType.hike:
         return Colors.orange;
+      case ActivityType.drive:
+        return Colors.purple;
     }
   }
 

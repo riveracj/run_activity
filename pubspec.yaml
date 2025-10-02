@@ -1,5 +1,5 @@
-name: run_activity
-description: RunnApp - Track your running and fitness activities with GPS, view statistics, and share your achievements.
+name: runapp
+description: RunApp - Track your running and fitness activities with GPS, view statistics, and share your achievements.
 
 publish_to: 'none'
 
@@ -25,6 +25,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
+
+# App Icon Configuration
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#1976D2"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
+  remove_alpha_ios: true
 
 flutter:
   uses-material-design: true

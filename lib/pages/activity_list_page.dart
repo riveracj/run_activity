@@ -292,6 +292,8 @@ class _ActivityListPageState extends State<ActivityListPage> {
         return Colors.blue;
       case ActivityType.hike:
         return Colors.orange;
+      case ActivityType.drive:
+        return Colors.purple;
     }
   }
 
